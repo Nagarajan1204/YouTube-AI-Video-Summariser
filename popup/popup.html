@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube AI Summariser</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">▶</span>
+        <div>
+          <h1 class="brand-title">YouTube AI Summariser</h1>
+          <p class="brand-subtitle">Powered by Google Gemini</p>
+        </div>
+      </div>
+      <button id="settingsToggleBtn" class="icon-btn" title="Settings" aria-label="Open Settings">
+        ⚙
+      </button>
+    </header>
+
+    <!-- Video Info Card -->
+    <section id="videoCard" class="video-card">
+      <div class="video-meta">
+        <div id="videoTitle" class="video-title">Detecting YouTube video...</div>
+        <div id="videoChannel" class="video-channel">Open any YouTube video to get started</div>
+      </div>
+    </section>
+
+    <!-- Missing API Key Banner -->
+    <div id="apiKeyBanner" class="banner banner-warning hidden">
+      <span>Add your free Gemini API key to generate summaries and chat.</span>
+      <button id="openSettingsFromBannerBtn" class="btn-link">Open Settings</button>
+    </div>
+
+    <!-- Error / Status Toast -->
+    <div id="statusBanner" class="banner hidden" role="status"></div>
+
+    <!-- Primary Controls -->
+    <section id="controlsBar" class="controls-bar">
+      <label class="select-wrap" for="lengthSelect">
+        <span class="sr-only">Summary Length</span>
+        <select id="lengthSelect" class="select-input" title="Summary Length">
+          <option value="short">Short</option>
+          <option value="medium" selected>Medium</option>
+          <option value="detailed">Detailed</option>
+        </select>
+      </label>
+      <button id="summariseBtn" class="btn btn-primary">
+        <span id="summariseBtnText">Summarise Video</span>
+      </button>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav id="tabNav" class="tabs" aria-label="Sections">
+      <button class="tab-btn active" data-tab="summary">Summary</button>
+      <button class="tab-btn" data-tab="keypoints">Key Points</button>
+      <button class="tab-btn" data-tab="chat">Chat</button>
+      <button class="tab-btn" data-tab="transcript">Transcript</button>
+    </nav>
+
+    <!-- Main Workspace Panels -->
+    <main class="panels">
+      <!-- 1. Summary Panel -->
+      <section id="panel-summary" class="panel active">
+        <div id="summaryEmpty" class="empty-state">
+          <div class="empty-icon">✨</div>
+          <h2>Ready to summarise</h2>
+          <p>Click <strong>Summarise Video</strong> above to extract the transcript and generate an AI summary.</p>
+        </div>
+
+        <div id="summaryLoading" class="loading-state hidden">
+          <div class="spinner"></div>
+          <p id="loadingMessage">Extracting transcript and generating summary...</p>
+        </div>
+
+        <div id="summaryContent" class="content-stack hidden">
+          <div id="tldrCard" class="tldr-card">
+            <div class="card-label">TL;DR</div>
+            <p id="tldrText"></p>
+          </div>
+
+          <div id="topicsRow" class="topics-row"></div>
+
+          <div class="section-header">
+            <h3>Summary</h3>
+            <button id="copySummaryBtn" class="btn btn-ghost btn-sm">Copy</button>
+          </div>
+          <div id="summaryText" class="summary-body"></div>
+        </div>
+      </section>
+
+      <!-- 2. Key Points Panel -->
+      <section id="panel-keypoints" class="panel">
+        <div id="keypointsEmpty" class="empty-state">
+          <div class="empty-icon">📌</div>
+          <h2>No key points yet</h2>
+          <p>Generate a summary to see timestamped key takeaways from the video.</p>
+        </div>
+
+        <div id="keypointsContent" class="content-stack hidden">
+          <div class="section-header">
+            <h3>Important Key Points</h3>
+            <button id="copyKeypointsBtn" class="btn btn-ghost btn-sm">Copy</button>
+          </div>
+          <ul id="keypointsList" class="keypoints-list"></ul>
+        </div>
+      </section>
+
+      <!-- 3. Chat Panel -->
+      <section id="panel-chat" class="panel panel-chat">
+        <div class="chat-toolbar">
+          <span class="chat-hint">Ask anything about this video</span>
+          <button id="clearChatBtn" class="btn btn-ghost btn-sm">Clear Chat</button>
+        </div>
+
+        <div id="chatMessages" class="chat-messages">
+          <div id="chatWelcome" class="chat-welcome">
+            <p>Ask follow-up questions, request examples, or clarify anything mentioned in the video.</p>
+            <div class="starter-chips">
+              <button class="chip-btn" data-question="What is the main takeaway of this video?">Main takeaway?</button>
+              <button class="chip-btn" data-question="Explain the most important concept in simple terms.">Explain simply</button>
+              <button class="chip-btn" data-question="List any tools, resources, or steps mentioned.">Steps &amp; tools</button>
+            </div>
+          </div>
+        </div>
+
+        <form id="chatForm" class="chat-form">
+          <input
+            id="chatInput"
+            class="chat-input"
+            type="text"
+            placeholder="Ask a question about the video..."
+            autocomplete="off"
+          />
+          <button id="chatSendBtn" class="btn btn-primary btn-send" type="submit">Send</button>
+        </form>
+      </section>
+
+      <!-- 4. Transcript Panel -->
+      <section id="panel-transcript" class="panel">
+        <div id="transcriptEmpty" class="empty-state">
+          <div class="empty-icon">📝</div>
+          <h2>Transcript not loaded</h2>
+          <p>Click below to extract the raw transcript from this YouTube video.</p>
+          <button id="extractOnlyBtn" class="btn btn-secondary">Extract Transcript</button>
+        </div>
+
+        <div id="transcriptContent" class="content-stack hidden">
+          <div class="section-header">
+            <span id="transcriptStats" class="muted-meta"></span>
+            <button id="copyTranscriptBtn" class="btn btn-ghost btn-sm">Copy</button>
+          </div>
+          <pre id="transcriptBody" class="transcript-box"></pre>
+        </div>
+      </section>
+
+      <!-- 5. Settings Panel (Overlay view) -->
+      <section id="panel-settings" class="panel">
+        <div class="section-header">
+          <h3>Extension Settings</h3>
+          <button id="closeSettingsBtn" class="btn btn-ghost btn-sm">Back</button>
+        </div>
+
+        <form id="settingsForm" class="settings-form">
+          <div class="form-group">
+            <label for="apiKeyInput">Google Gemini API Key</label>
+            <div class="input-with-btn">
+              <input
+                id="apiKeyInput"
+                type="password"
+                placeholder="Paste your AIza... key here"
+                autocomplete="off"
+              />
+              <button id="toggleApiKeyVisibility" type="button" class="btn btn-ghost btn-sm">Show</button>
+            </div>
+            <p class="field-help">
+              Get a free key from
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+                Google AI Studio
+              </a>. Stored locally on your device.
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="modelSelect">Gemini Model</label>
+            <select id="modelSelect">
+              <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite (Recommended - Fast &amp; Lightweight)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Lightweight)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (Deepest Reasoning)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="defaultLengthSelect">Default Summary Length</label>
+            <select id="defaultLengthSelect">
+              <option value="short">Short (Quick Overview)</option>
+              <option value="medium">Medium (Balanced)</option>
+              <option value="detailed">Detailed (In-Depth)</option>
+            </select>
+          </div>
+
+          <div class="settings-actions">
+            <button id="testKeyBtn" type="button" class="btn btn-secondary">Test Key</button>
+            <button id="saveSettingsBtn" type="submit" class="btn btn-primary">Save Settings</button>
+          </div>
+
+          <div id="settingsStatus" class="settings-status hidden"></div>
+
+          <hr class="divider" />
+
+          <div class="danger-zone">
+            <div>
+              <strong>Cached Summaries</strong>
+              <p class="field-help">Clear saved transcripts, summaries, and chats from local storage.</p>
+            </div>
+            <button id="clearCacheBtn" type="button" class="btn btn-ghost btn-sm">Clear Cache</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
